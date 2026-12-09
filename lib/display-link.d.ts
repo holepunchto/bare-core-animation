@@ -22,7 +22,7 @@ interface CoreAnimationDisplayLink extends EventEmitter<CoreAnimationDisplayLink
   /** The time between frames, in seconds. */
   readonly duration: number
 
-  /** Start ticking on `runLoop` in `mode`, a `RunLoop.MODE` value from `bare-foundation`. */
+  /** Start ticking on `runLoop` in `mode`, a `RunLoop.Mode` value from `bare-foundation`. */
   addToRunLoop(runLoop: Wrapper, mode: string): this
 
   /** Stop ticking on `runLoop` in `mode`. */

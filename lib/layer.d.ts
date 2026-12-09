@@ -26,20 +26,29 @@ interface CoreAnimationLayer {
   /** Whether sublayers are clipped to the bounds of the layer. */
   masksToBounds: boolean
 
-  /** Which corners `cornerRadius` applies to, as `CORNER_MASK` flags combined with `|`. */
+  /** Which corners `cornerRadius` applies to, as `CornerMask` flags combined with `|`. */
   maskedCorners: number
 
-  /** The background color. A component that is left out is 0, except `alpha`, which is 1. */
-  get backgroundColor(): CoreAnimationLayer.Color
-  set backgroundColor(color: Partial<CoreAnimationLayer.Color>)
+  /**
+   * The background color, or `null` for none. A component that is left out is 0, except `alpha`,
+   * which is 1.
+   */
+  get backgroundColor(): CoreAnimationLayer.Color | null
+  set backgroundColor(color: Partial<CoreAnimationLayer.Color> | null)
 
-  /** The border color. A component that is left out is 0, except `alpha`, which is 1. */
-  get borderColor(): CoreAnimationLayer.Color
-  set borderColor(color: Partial<CoreAnimationLayer.Color>)
+  /**
+   * The border color, or `null` for none. A component that is left out is 0, except `alpha`,
+   * which is 1.
+   */
+  get borderColor(): CoreAnimationLayer.Color | null
+  set borderColor(color: Partial<CoreAnimationLayer.Color> | null)
 
-  /** The shadow color. A component that is left out is 0, except `alpha`, which is 1. */
-  get shadowColor(): CoreAnimationLayer.Color
-  set shadowColor(color: Partial<CoreAnimationLayer.Color>)
+  /**
+   * The shadow color, or `null` for none. A component that is left out is 0, except `alpha`,
+   * which is 1.
+   */
+  get shadowColor(): CoreAnimationLayer.Color | null
+  set shadowColor(color: Partial<CoreAnimationLayer.Color> | null)
 
   /** The position and size of the layer in its superlayer. Missing fields are 0. */
   get frame(): CoreAnimationLayer.Rect
@@ -69,34 +78,41 @@ interface CoreAnimationLayer {
   set mask(layer: Wrapper | null)
 
   /**
-   * Convert a point from the layer's coordinate space to that of `layer`, including the transforms
-   * between them.
+   * `convertPoint:toLayer:`. Convert a point from the layer's coordinate space to that of
+   * `layer`, including the transforms between them.
    */
-  convertPointToLayer(x: number, y: number, layer?: Wrapper | null): CoreAnimationLayer.Point
+  convertPointToLayer(x: number, y: number, layer: Wrapper | null): CoreAnimationLayer.Point
 
-  /** Convert a point from the coordinate space of `layer` to the layer's own. */
-  convertPointFromLayer(x: number, y: number, layer?: Wrapper | null): CoreAnimationLayer.Point
+  /** `convertPoint:fromLayer:`. Convert a point from the coordinate space of `layer`. */
+  convertPointFromLayer(x: number, y: number, layer: Wrapper | null): CoreAnimationLayer.Point
 
   /**
-   * Convert a rectangle from the layer's coordinate space to that of `layer`. Under a transform
-   * that is not a translation, the result is the smallest rectangle containing the converted one.
+   * `convertRect:toLayer:`. Convert a rectangle from the layer's coordinate space to that of
+   * `layer`. Under a transform that is not a translation, the result is the smallest rectangle
+   * containing the converted one.
    */
   convertRectToLayer(
-    rect: Partial<CoreAnimationLayer.Rect>,
-    layer?: Wrapper | null
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    layer: Wrapper | null
   ): CoreAnimationLayer.Rect
 
-  /** Convert a rectangle from the coordinate space of `layer` to the layer's own. */
+  /** `convertRect:fromLayer:`. Convert a rectangle from the coordinate space of `layer`. */
   convertRectFromLayer(
-    rect: Partial<CoreAnimationLayer.Rect>,
-    layer?: Wrapper | null
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    layer: Wrapper | null
   ): CoreAnimationLayer.Rect
 
   /** Add `layer` on top of the other sublayers. */
   addSublayer(layer: Wrapper): this
 
-  /** Add `layer` at `index` among the other sublayers. */
-  insertSublayer(layer: Wrapper, index: number): this
+  /** `insertSublayer:atIndex:`. Add `layer` at `index` among the other sublayers. */
+  insertSublayerAtIndex(layer: Wrapper, index: number): this
 
   /** Remove the layer from its superlayer. */
   removeFromSuperlayer(): this
@@ -119,9 +135,6 @@ declare class CoreAnimationLayer {
    * @throws A `TypeError` when the object is not a view.
    */
   static of(view: Wrapper): CoreAnimationLayer | null
-
-  /** The corner flags used by `maskedCorners`. */
-  static readonly CORNER_MASK: CoreAnimationLayer.Corners
 }
 
 declare namespace CoreAnimationLayer {
@@ -143,13 +156,6 @@ declare namespace CoreAnimationLayer {
   }
 
   export interface Rect extends Point, Size {}
-
-  export interface Corners {
-    readonly MIN_X_MIN_Y: number
-    readonly MAX_X_MIN_Y: number
-    readonly MIN_X_MAX_Y: number
-    readonly MAX_X_MAX_Y: number
-  }
 }
 
 export = CoreAnimationLayer

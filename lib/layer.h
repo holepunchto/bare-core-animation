@@ -157,49 +157,6 @@ bare_core_animation_layer_masks_to_bounds_typed(js_value_t *receiver, int32_t ba
   }
 }
 
-// Colours cross as plain components, so there is no wrapper to own.
-static js_value_t *
-bare_core_animation__from_color(js_env_t *env, CGColorRef color) {
-  int err;
-
-  js_value_t *result;
-  err = js_create_object(env, &result);
-  assert(err == 0);
-
-  const CGFloat *components = color == NULL ? NULL : CGColorGetComponents(color);
-  size_t count = color == NULL ? 0 : CGColorGetNumberOfComponents(color);
-
-#define V(name, value) \
-  { \
-    js_value_t *val; \
-    err = js_create_double(env, value, &val); \
-    assert(err == 0); \
-    err = js_set_named_property(env, result, name, val); \
-    assert(err == 0); \
-  }
-
-  // A grey has one component plus alpha. Anything else reads as opaque black.
-  if (count >= 4) {
-    V("red", components[0])
-    V("green", components[1])
-    V("blue", components[2])
-    V("alpha", components[3])
-  } else if (count == 2) {
-    V("red", components[0])
-    V("green", components[0])
-    V("blue", components[0])
-    V("alpha", components[1])
-  } else {
-    V("red", 0)
-    V("green", 0)
-    V("blue", 0)
-    V("alpha", 0)
-  }
-#undef V
-
-  return result;
-}
-
 #define V(name, expr) \
   static js_value_t * \
   bare_core_animation_layer_##name(js_env_t *env, js_callback_info_t *info) { \
@@ -209,14 +166,21 @@ bare_core_animation__from_color(js_env_t *env, CGColorRef color) {
     bare_foundation_registry_t *registry; \
     err = js_get_callback_info(env, info, &argc, argv, NULL, (void **) &registry); \
     assert(err == 0); \
-    assert(argc == 1 || argc == 5); \
+    assert(argc == 1 || argc == 2 || argc == 5); \
     void *handle; \
     if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL; \
     js_value_t *result = NULL; \
     @autoreleasepool { \
       CALayer *layer = (__bridge CALayer *) handle; \
       if (argc == 1) { \
-        result = bare_core_animation__from_color(env, layer.expr); \
+        if (layer.expr == NULL) { \
+          err = js_get_null(env, &result); \
+          assert(err == 0); \
+        } else { \
+          result = bare_core_animation__from_color(env, layer.expr); \
+        } \
+      } else if (argc == 2) { \
+        layer.expr = NULL; \
       } else { \
         double rgba[4]; \
         static const char *names[] = {"red", "green", "blue", "alpha"}; \

@@ -11,16 +11,20 @@ interface CoreAnimationShapeLayer extends CoreAnimationLayer {
   set path(path: Wrapper | null)
 
   /** The color the path is filled with, or `null` for no fill. */
+  get fillColor(): CoreAnimationLayer.Color | null
   set fillColor(color: Partial<CoreAnimationLayer.Color> | null)
 
   /** The color the path is stroked with, or `null` for no stroke. */
+  get strokeColor(): CoreAnimationLayer.Color | null
   set strokeColor(color: Partial<CoreAnimationLayer.Color> | null)
 
   /** The width of the stroke, in points. */
-  set lineWidth(width: number)
+  lineWidth: number
 
-  /** The lengths of the dashes and gaps in the stroke. An empty list draws a solid line. */
-  set lineDashPattern(pattern: number[])
+  /**
+   * The lengths of the dashes and gaps in the stroke. `null` or an empty list draws a solid line.
+   */
+  lineDashPattern: number[] | null
 }
 
 declare class CoreAnimationShapeLayer {
