@@ -1,4 +1,5 @@
-import { tag, handle, Handle, Wrapper } from 'bare-foundation-registry'
+import { tag, handle, from, Handle } from 'bare-foundation-registry'
+import CoreGraphicsColor = require('bare-core-graphics/color')
 
 /** A Core Animation layer: a rectangle that draws content and can hold other layers. */
 interface CoreAnimationLayer {
@@ -29,62 +30,64 @@ interface CoreAnimationLayer {
   /** Which corners `cornerRadius` applies to, as `CornerMask` flags combined with `|`. */
   maskedCorners: number
 
-  /**
-   * The background color, or `null` for none. A component that is left out is 0, except `alpha`,
-   * which is 1.
-   */
-  get backgroundColor(): CoreAnimationLayer.Color | null
-  set backgroundColor(color: Partial<CoreAnimationLayer.Color> | null)
+  /** The background color, or `null` for none. */
+  get backgroundColor(): CoreGraphicsColor | null
+  set backgroundColor(color: CoreGraphicsColor | null)
 
-  /**
-   * The border color, or `null` for none. A component that is left out is 0, except `alpha`,
-   * which is 1.
-   */
-  get borderColor(): CoreAnimationLayer.Color | null
-  set borderColor(color: Partial<CoreAnimationLayer.Color> | null)
+  /** The border color, or `null` for none. */
+  get borderColor(): CoreGraphicsColor | null
+  set borderColor(color: CoreGraphicsColor | null)
 
-  /**
-   * The shadow color, or `null` for none. A component that is left out is 0, except `alpha`,
-   * which is 1.
-   */
-  get shadowColor(): CoreAnimationLayer.Color | null
-  set shadowColor(color: Partial<CoreAnimationLayer.Color> | null)
+  /** The shadow color, or `null` for none. */
+  get shadowColor(): CoreGraphicsColor | null
+  set shadowColor(color: CoreGraphicsColor | null)
 
-  /** The position and size of the layer in its superlayer. Missing fields are 0. */
+  /** The position and size of the layer in its superlayer. */
   get frame(): CoreAnimationLayer.Rect
-  set frame(frame: Partial<CoreAnimationLayer.Rect>)
+  set frame(frame: CoreAnimationLayer.Rect)
 
-  /** The position and size of the layer in its own coordinates. Missing fields are 0. */
+  /** The position and size of the layer in its own coordinates. */
   get bounds(): CoreAnimationLayer.Rect
-  set bounds(bounds: Partial<CoreAnimationLayer.Rect>)
+  set bounds(bounds: CoreAnimationLayer.Rect)
 
-  /** The position of the anchor point in the superlayer. Missing fields are 0. */
+  /** The position of the anchor point in the superlayer. */
   get position(): CoreAnimationLayer.Point
-  set position(position: Partial<CoreAnimationLayer.Point>)
+  set position(position: CoreAnimationLayer.Point)
 
-  /** The point the layer is positioned and transformed around, from 0 to 1 on each axis. */
+  /**
+   * The point the layer is positioned and transformed around, in units of its bounds, so 0 to 1
+   * spans the layer on each axis.
+   */
   get anchorPoint(): CoreAnimationLayer.Point
-  set anchorPoint(anchorPoint: Partial<CoreAnimationLayer.Point>)
+  set anchorPoint(anchorPoint: CoreAnimationLayer.Point)
 
-  /** The 3D transform, as sixteen numbers in the order CSS uses for `matrix3d()`. */
-  transform: number[]
+  /** The 3D transform. */
+  transform: CoreAnimationLayer.Transform3D
 
-  /** How far the shadow is moved from the layer, in points. Missing fields are 0. */
+  /** How far the shadow is moved from the layer, in points. */
   get shadowOffset(): CoreAnimationLayer.Size
-  set shadowOffset(shadowOffset: Partial<CoreAnimationLayer.Size>)
+  set shadowOffset(shadowOffset: CoreAnimationLayer.Size)
 
   /** A layer whose opaque parts decide which parts of this layer are shown, or `null`. */
   get mask(): CoreAnimationLayer | null
-  set mask(layer: Wrapper | null)
+  set mask(layer: CoreAnimationLayer | null)
 
   /**
    * `convertPoint:toLayer:`. Convert a point from the layer's coordinate space to that of
    * `layer`, including the transforms between them.
    */
-  convertPointToLayer(x: number, y: number, layer: Wrapper | null): CoreAnimationLayer.Point
+  convertPointToLayer(
+    x: number,
+    y: number,
+    layer: CoreAnimationLayer | null
+  ): CoreAnimationLayer.Point
 
   /** `convertPoint:fromLayer:`. Convert a point from the coordinate space of `layer`. */
-  convertPointFromLayer(x: number, y: number, layer: Wrapper | null): CoreAnimationLayer.Point
+  convertPointFromLayer(
+    x: number,
+    y: number,
+    layer: CoreAnimationLayer | null
+  ): CoreAnimationLayer.Point
 
   /**
    * `convertRect:toLayer:`. Convert a rectangle from the layer's coordinate space to that of
@@ -96,7 +99,7 @@ interface CoreAnimationLayer {
     y: number,
     width: number,
     height: number,
-    layer: Wrapper | null
+    layer: CoreAnimationLayer | null
   ): CoreAnimationLayer.Rect
 
   /** `convertRect:fromLayer:`. Convert a rectangle from the coordinate space of `layer`. */
@@ -105,14 +108,14 @@ interface CoreAnimationLayer {
     y: number,
     width: number,
     height: number,
-    layer: Wrapper | null
+    layer: CoreAnimationLayer | null
   ): CoreAnimationLayer.Rect
 
   /** Add `layer` on top of the other sublayers. */
-  addSublayer(layer: Wrapper): this
+  addSublayer(layer: CoreAnimationLayer): this
 
   /** `insertSublayer:atIndex:`. Add `layer` at `index` among the other sublayers. */
-  insertSublayerAtIndex(layer: Wrapper, index: number): this
+  insertSublayerAtIndex(layer: CoreAnimationLayer, index: number): this
 
   /** Remove the layer from its superlayer. */
   removeFromSuperlayer(): this
@@ -129,20 +132,29 @@ declare class CoreAnimationLayer {
   /** Create a new, empty layer. */
   constructor()
 
-  /**
-   * Return the layer of a view from another addon, such as an `NSView` or a `UIView`. Returns
-   * `null` if the view has no layer yet. On macOS, set `wantsLayer` on the view first.
-   * @throws A `TypeError` when the object is not a view.
-   */
-  static of(view: Wrapper): CoreAnimationLayer | null
+  /** Wrap a layer from another addon as the most specific class this module binds. */
+  static [from](handle: Handle): CoreAnimationLayer
 }
 
 declare namespace CoreAnimationLayer {
-  export interface Color {
-    red: number
-    green: number
-    blue: number
-    alpha: number
+  /** A `CATransform3D`. */
+  export interface Transform3D {
+    m11: number
+    m12: number
+    m13: number
+    m14: number
+    m21: number
+    m22: number
+    m23: number
+    m24: number
+    m31: number
+    m32: number
+    m33: number
+    m34: number
+    m41: number
+    m42: number
+    m43: number
+    m44: number
   }
 
   export interface Point {

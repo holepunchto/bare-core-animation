@@ -1,6 +1,6 @@
 # Conventions
 
-Each API maps to one Core Animation API, under the same name, and does not combine calls or invent names. This document describes how Core Animation's API is translated to JavaScript, and where it diverges.
+Each API maps to one Core Animation API, under the same name, and does not combine calls or invent names. This document describes how this module turns Core Animation's API into JavaScript.
 
 ## Classes
 
@@ -10,9 +10,9 @@ A class keeps its name without the `CA` prefix, so `CAShapeLayer` is `ShapeLayer
 const { Layer, ShapeLayer, DisplayLink } = require('bare-core-animation')
 ```
 
-An object lives as long as its wrapper, or as long as Core Animation holds it, so nothing that manages memory is exposed.
+You never retain, release or autorelease an object. An object stays alive while its wrapper does, or while Core Animation or another addon holds it.
 
-A layer that Core Animation hands back, such as the mask of a layer, is wrapped as `Layer`, unless it already has a wrapper. Its wrapper can be passed to any addon that uses `bare-foundation-registry`.
+An object has one wrapper, so reading the same object twice gives the same wrapper. A layer that Core Animation hands back, such as the mask of a layer, is wrapped as the most specific class the module binds, so a `CAShapeLayer` is a `ShapeLayer`. Every wrapper can be passed to any addon that uses `bare-foundation-registry`.
 
 ## Initializers
 
@@ -23,16 +23,33 @@ const layer = new Layer()
 const shape = new ShapeLayer()
 ```
 
+A class that Core Animation does not make with `init`, such as `CADisplayLink`, throws a `TypeError` when constructed. A display link is made with `displayLinkWithTarget:selector:`. Instead of calling a target, the link emits `tick`. On iOS, `displayLinkWithTarget` is a static method of `DisplayLink`. On macOS, it is a method of the view, window or screen that the link follows, from `bare-app-kit`, and `DisplayLink.displayLinkWithTarget` is `undefined`.
+
+```js
+// +[CADisplayLink displayLinkWithTarget:selector:], on iOS
+const link = DisplayLink.displayLinkWithTarget()
+
+// -[NSView displayLinkWithTarget:selector:], on macOS
+const other = view.displayLinkWithTarget()
+```
+
+To make a link for their own classes, the toolkits pass `Symbol.for('bare.core-animation.display-link')` and the target to the constructor. That is for toolkits only. Where UIKit makes no link for the target, the constructor throws an `Error`.
+
 ## Properties
 
-A property keeps its name and is a JavaScript property. A property whose getter Core Animation names with `is`, such as `isPaused`, keeps the name of the property, not of the getter. A property that Core Animation only reads is only read.
+A property keeps its name and is a JavaScript property. A property whose getter Core Animation names with `is`, such as `isPaused`, keeps the name of the property, not of the getter.
 
 ```js
 link.paused = true
+```
+
+A property that Core Animation only reads has only a getter. Assigning to it does nothing, or throws in strict mode, as for any getter.
+
+```js
 link.timestamp
 ```
 
-A property that holds a struct, such as a `CGRect`, takes and returns a plain object with the same field names. A field that is left out is 0.
+A property that holds a struct, such as a `CGRect`, takes and returns a plain object with the same field names. Every field must be given, as Core Animation has no partial struct. The object you read is a copy, so changing it does not change the layer.
 
 ```js
 const { x, y, width, height } = layer.frame
@@ -49,7 +66,7 @@ A method is named after the first part of its selector, and its arguments keep t
 layer.addSublayer(shape)
 ```
 
-Selectors that share a first part share its name only where each extends the one before it, so the shorter ones are the longer ones with trailing arguments left out. Where they branch, each branch adds the label at which it leaves the others, and the selectors along a branch share that name in the same way. Selectors count across the class, its superclasses and its subclasses, so a binding added later never renames a method. Selectors Core Animation has deprecated do not count, and nor do the accessors of a property, as a property is not a method.
+Some selectors share a first part. They then share its name only while each is the one before it with more arguments added at the end. Where two of them differ before that, each adds the label at which it differs.
 
 ```js
 // insertSublayer:atIndex:, insertSublayer:below: and insertSublayer:above:
@@ -60,7 +77,9 @@ layer.convertPointToLayer(10, 10, other)
 layer.convertPointFromLayer(10, 10, other)
 ```
 
-A struct argument is flattened into its fields. Flattening changes the arguments and never the name, so a selector that names the struct keeps that name.
+Selectors count across the class, its superclasses and its subclasses, so a binding added later never renames a method. Selectors that Core Animation has deprecated do not count. Nor do the accessors of a property, as a property is not a method.
+
+A struct argument is flattened into its fields. Flattening changes the arguments and never the name, so a selector that names the struct keeps that name. A struct that a method returns is a plain object, as for a property.
 
 ```js
 // convertRect:toLayer:
@@ -75,15 +94,28 @@ An instance method that returns nothing in Core Animation returns the object it 
 layer.addSublayer(shape).setNeedsDisplay()
 ```
 
-An argument of the wrong type throws a `TypeError` before Core Animation is called. That includes an object of the wrong class, and `null` where Core Animation does not take `nil`, which is wherever Swift's type for it is not optional.
+## Errors
+
+An argument of the wrong type throws a `TypeError` before Core Animation is called. That includes:
+
+- An object of the wrong class, such as a color where a layer goes.
+- A number that is not a whole number in range where Core Animation takes an unsigned integer, such as `maskedCorners` or the index of `insertSublayerAtIndex`.
+- `null` where Core Animation does not take `nil`, which is where the header does not mark it `nullable`.
+- `undefined`, which never stands for `nil`.
 
 ```js
 shape.lineWidth = '2' // throws
 ```
 
+A call throws when Core Animation raises an exception for a reason that correct code can meet. Any other exception that Core Animation raises, such as for a frame that holds `NaN`, is a bug, as in Core Animation, and ends the process.
+
+A method that needs a newer system than the one the app runs on throws an `Error`. A display link needs macOS 14, so `displayLinkWithTarget` throws on older versions of macOS.
+
 ## Events
 
-The action of a display link is its `tick` event. A display link only ticks once it has been added to a run loop.
+A display link emits `tick`, with no arguments, each time Core Animation calls its action. It only ticks once it has been added to a run loop. A link can only be on one run loop, though it can be added in several modes. While it is scheduled, it keeps its wrapper and so its listeners alive. That lasts until it is removed from every mode it was added in, or invalidated. A link that is invalidated never ticks again, even if it is added to a run loop.
+
+A listener that throws is reported as an uncaught exception, which Bare's `uncaughtException` event can catch.
 
 ```js
 const { RunLoop } = require('bare-foundation')
@@ -99,23 +131,26 @@ A number is a JavaScript number, a `BOOL` is a boolean, and an `NSArray` of numb
 
 Other values cross like this:
 
-- `nil` is `null`, both ways.
-- A `CGColorRef` is a `{ red, green, blue, alpha }` object in the sRGB color space. A component that is left out is 0, except `alpha`, which is 1.
-- A `CATransform3D` is an array of sixteen numbers, in the order that CSS uses for `matrix3d()`.
-- A run loop mode is a string, such as a value of `RunLoop.Mode` from `bare-foundation`.
+- `nil` is `null`, as an argument and as a return value.
+- A `CGColorRef` is a `Color` and a `CGPathRef` is a `Path` of `bare-core-graphics`.
+- A `CATransform3D` is a plain object with its fields, `m11` to `m44`, as any struct is.
+- A run loop is a `RunLoop` of `bare-foundation`, and a run loop mode is a string, such as a value of `RunLoop.Mode`.
 
-A method that takes an object also takes the wrapper of the same object from another addon that uses `bare-foundation-registry`, such as a run loop from `bare-foundation` or a view from `bare-app-kit` or `bare-ui-kit`.
+A layer may keep a copy of a color or a path rather than the object you set, as a shape layer does with its path. So the wrapper you read back may differ from the one you set. Compare them by their values, not with `===`.
+
+The layer of a view is its `layer`, from `bare-app-kit` or `bare-ui-kit`.
 
 ```js
-layer.backgroundColor = { red: 0.2, green: 0.4, blue: 1 }
-layer.transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 0, 1]
+const { Color } = require('bare-core-graphics')
+
+layer.backgroundColor = Color.createSRGB(0.2, 0.4, 1, 1)
 ```
 
 A name keeps Core Animation's casing, acronyms included: `zPosition`.
 
 ## Constants
 
-The values of an enum or a set of flags are grouped under the class that Swift nests it in. The group is named after the enum without its prefix and the class name, cased as Core Animation cases it. A value is named as Swift imports it, with its first letter in upper case. For most enums, that is the Objective-C name of the value without the name of the enum.
+The values of an enum or a set of flags are grouped under the class that Swift nests it in. The group is named after the enum without its prefix and the class name. A value is named as Swift imports it, with its first letter in upper case. For most enums, that is the Objective-C name of the value without the name of the enum.
 
 An enum that Swift does not nest in a class is exported by the module under its name. So `CACornerMask` is `CornerMask`, and `kCALayerMinXMinYCorner`, which Swift names `layerMinXMinYCorner`, is `CornerMask.LayerMinXMinYCorner`.
 
@@ -124,11 +159,3 @@ const { CornerMask } = require('bare-core-animation')
 
 layer.maskedCorners = CornerMask.LayerMinXMinYCorner | CornerMask.LayerMaxXMinYCorner
 ```
-
-## Divergences
-
-Some parts of Core Animation are bound differently:
-
-- The layer of a view is `Layer.of(view)`, for a view from another addon, as the toolkits do not bind the `layer` property of a view. It returns `null` for a view that has no layer yet, and throws a `TypeError` for an object that is not a view.
-- A display link is made with its constructor, which stands for `displayLinkWithTarget:selector:`, and its target and selector are its `tick` event. On iOS it follows the main display and takes no arguments. On macOS it follows the display of the view, window or screen that it is given, and throws without one.
-- A `CGPathRef` is not wrapped, so `path` of a shape layer takes a bezier path from another addon, such as `BezierPath` of `bare-app-kit` or `bare-ui-kit`, and uses its `CGPath`. It can be set, but not read.

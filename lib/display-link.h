@@ -125,6 +125,16 @@ bare_core_animation_display_link_of(js_env_t *env, js_callback_info_t *info) {
   void *handle;
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
+#if TARGET_OS_OSX
+  if (@available(macOS 14, *)) {
+  } else {
+    err = js_throw_error(env, NULL, "displayLinkWithTarget requires macOS 14");
+    assert(err == 0);
+
+    return NULL;
+  }
+#endif
+
   SEL factory = @selector(displayLinkWithTarget:selector:);
 
   id source = (__bridge id) handle;
@@ -142,6 +152,14 @@ bare_core_animation_display_link_of(js_env_t *env, js_callback_info_t *info) {
     BareCoreAnimationDisplayLinkTarget *target = bare_core_animation_display_link__target(env, argv[1]);
 
     CADisplayLink *link = ((CADisplayLink * (*) (id, SEL, id, SEL)) objc_msgSend)(source, factory, target, @selector(tick:));
+
+    // UIKit may make no link, such as for a screen that is gone.
+    if (link == nil) {
+      err = js_throw_error(env, NULL, "No display link was made for the target");
+      assert(err == 0);
+
+      return NULL;
+    }
 
     result = bare_foundation_bridge(env, registry, link);
   }
@@ -166,7 +184,7 @@ bare_core_animation_display_link_add_to_run_loop(js_env_t *env, js_callback_info
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *loop;
-  if (bare_foundation_read_tag(env, registry, argv[1], "runLoop", &loop) < 0) return NULL;
+  if (bare_foundation_read_type(env, registry, argv[1], "runLoop", [NSRunLoop class], &loop) < 0) return NULL;
 
   @autoreleasepool {
     NSString *mode = bare_core_animation__read_string(env, argv[2], "mode");
@@ -195,7 +213,7 @@ bare_core_animation_display_link_remove_from_run_loop(js_env_t *env, js_callback
   if (bare_foundation_read_tag(env, registry, argv[0], "handle", &handle) < 0) return NULL;
 
   void *loop;
-  if (bare_foundation_read_tag(env, registry, argv[1], "runLoop", &loop) < 0) return NULL;
+  if (bare_foundation_read_type(env, registry, argv[1], "runLoop", [NSRunLoop class], &loop) < 0) return NULL;
 
   @autoreleasepool {
     NSString *mode = bare_core_animation__read_string(env, argv[2], "mode");

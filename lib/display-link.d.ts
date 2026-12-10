@@ -33,12 +33,15 @@ interface CoreAnimationDisplayLink extends EventEmitter<CoreAnimationDisplayLink
 }
 
 declare class CoreAnimationDisplayLink {
+  protected constructor()
+
   /**
-   * Create a display link. On macOS it follows the display of `source`, a view, a window or a
-   * screen, through `displayLinkWithTarget:selector:`. On iOS it follows the main display, and
-   * there is no `source`.
+   * `displayLinkWithTarget:selector:` of `CADisplayLink`, on iOS, where a display link follows the
+   * main display. Its target and selector are the `tick` event. On macOS, a display link comes
+   * from `displayLinkWithTarget()` of a view, a window or a screen of `bare-app-kit`, and this is
+   * `undefined`.
    */
-  constructor(source?: Wrapper)
+  static displayLinkWithTarget?: () => CoreAnimationDisplayLink
 }
 
 declare namespace CoreAnimationDisplayLink {
