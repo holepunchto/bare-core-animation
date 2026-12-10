@@ -54,7 +54,7 @@ bare_core_animation_exports(js_env_t *env, js_value_t *exports) {
   V("shapeLayerStrokeColor", bare_core_animation_shape_layer_stroke_color)
   V("shapeLayerLineWidth", bare_core_animation_shape_layer_line_width)
   V("shapeLayerLineDashPattern", bare_core_animation_shape_layer_line_dash_pattern)
-  V("layerOf", bare_core_animation_layer_of)
+  V("layerWrappedClass", bare_core_animation_layer_wrapped_class)
   V("layerMask", bare_core_animation_layer_mask)
   V("layerConvertPointToLayer", bare_core_animation_layer_convert_point_to_layer)
   V("layerConvertPointFromLayer", bare_core_animation_layer_convert_point_from_layer)
@@ -85,27 +85,14 @@ bare_core_animation_exports(js_env_t *env, js_value_t *exports) {
   SCALAR("layerContentsScale", bare_core_animation_layer_contents_scale, js_float64)
   SCALAR("layerShadowOpacity", bare_core_animation_layer_shadow_opacity, js_float64)
   SCALAR("layerShadowRadius", bare_core_animation_layer_shadow_radius, js_float64)
-  SCALAR("layerMaskedCorners", bare_core_animation_layer_masked_corners, js_uint32)
   SCALAR("layerMasksToBounds", bare_core_animation_layer_masks_to_bounds, js_boolean)
 #undef SCALAR
 
-#define COLOR(name, fn) \
-  T( \
-    name, \
-    fn, \
-    &((js_callback_signature_t){ \
-      .version = 0, \
-      .result = js_undefined, \
-      .args_len = 6, \
-      .args = (int[]){js_object, js_int32, js_float64, js_float64, js_float64, js_float64}, \
-    }), \
-    fn##_typed \
-  )
+  V("layerMaskedCorners", bare_core_animation_layer_masked_corners)
 
-  COLOR("layerBackgroundColor", bare_core_animation_layer_background_color)
-  COLOR("layerBorderColor", bare_core_animation_layer_border_color)
-  COLOR("layerShadowColor", bare_core_animation_layer_shadow_color)
-#undef COLOR
+  V("layerBackgroundColor", bare_core_animation_layer_background_color)
+  V("layerBorderColor", bare_core_animation_layer_border_color)
+  V("layerShadowColor", bare_core_animation_layer_shadow_color)
 
   V("layerFrame", bare_core_animation_layer_frame)
   V("layerBounds", bare_core_animation_layer_bounds)
